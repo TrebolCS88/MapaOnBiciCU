@@ -400,5 +400,23 @@
         "lng": -82.45936,
         "title": "🩹 Autopista de Pinar del Rio - La Lisa",
         "desc": "Particular"
+    },
+    {
+        "lat": 23.1078,
+        "lng": -82.39718,
+        "title": "🩹 Servicentro 26 y Santa Teresa - Plaza de la Revolución",
+        "desc": ""
+    },
+    {
+        "lat": 23.03813,
+        "lng": -82.4675,
+        "title": "🩹 Avenida 51 e/ 288 y 294 - La Lisa",
+        "desc": ""
+    },
+    {
+        "lat": 23.06297,
+        "lng": -82.42381,
+        "title": "🩹 116 e/ Autopista y 85 - Marianao",
+        "desc": ""
     }
 ]
