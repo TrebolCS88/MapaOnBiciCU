@@ -370,5 +370,17 @@
         "lng": -82.11823,
         "title": "🩹 Vía Blanca y 420 - Guanabo",
         "desc": "Particular"
+    },
+    {
+        "lat": 23.08129,
+        "lng": -82.42993,
+        "title": "🩹 112 e/ 35 y 37 - Marianao",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.06565,
+        "lng": -82.37089,
+        "title": "🩹 6ta e/ Pasaje A y H - Arroyo Naranjo",
+        "desc": "Particular"
     }
 ]
