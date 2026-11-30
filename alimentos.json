@@ -154,5 +154,29 @@
         "lng": -82.391525,
         "title": "🥤 Guarapera Calzada de Vento y Embil - Boyeros",
         "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.05951,
+        "lng": -82.36251,
+        "title": "🥤 Guarapera Calixto García e/ Habana y Menocal - Arroyo Naranjo",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.12394,
+        "lng": -82.36263,
+        "title": "🥤 116 e/ Autopista y 85 - Atarés e/ Manglar y Arroyo",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.03989,
+        "lng": -82.46639,
+        "title": "🥤 Guarapera Avenida 51 e/ 280 y 286 - La Lisa",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.03322,
+        "lng": -82.46031,
+        "title": "🥤 Guarapera 85 y 286 - La Lisa",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
     }
 ]
