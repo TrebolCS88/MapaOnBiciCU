@@ -382,5 +382,17 @@
         "lng": -82.37089,
         "title": "🩹 6ta e/ Pasaje A y H - Arroyo Naranjo",
         "desc": "Particular"
+    },
+    {
+        "lat": 23.05951,
+        "lng": -82.36251,
+        "title": "🩹 Calixto García e/ Habana y Menocal - Arroyo Naranjo",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.12377,
+        "lng": -82.36451,
+        "title": "🩹 Enlace a Manglar e/ Cristina y Manglar - La Habana Vieja",
+        "desc": "Particular"
     }
 ]
