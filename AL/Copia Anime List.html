@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo de Anime (CSV Local)</title>
+  <!-- PapaParse para parsear CSV de forma robusta -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a; color: #e2e8f0; padding: 1.5rem;
+    }
+    header { text-align: center; margin-bottom: 1.5rem; }
+    h1 {
+      font-size: 2rem; font-weight: 700;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; margin-bottom: 0.5rem;
+    }
+    .stats { color: #94a3b8; font-size: 0.85rem; margin-bottom: 1rem; }
+    .search-box {
+      display: flex; justify-content: center; gap: 0.5rem;
+      max-width: 600px; margin: 0 auto;
+    }
+    .search-box input {
+      flex: 1; padding: 0.75rem 1rem;
+      border: 1px solid #334155; border-radius: 9999px;
+      background: #1e293b; color: #e2e8f0; font-size: 1rem; outline: none;
+    }
+    .search-box input:focus { border-color: #38bdf8; }
+    .search-box button {
+      padding: 0.75rem 1.5rem; border: none; border-radius: 9999px;
+      background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer;
+    }
+    .search-box button:hover { background: #7dd3fc; }
+
+    .anime-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 1.25rem; margin-top: 2rem;
+    }
+    .anime-card {
+      background: #1e293b; border-radius: 0.75rem; overflow: hidden;
+      cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+      border: 1px solid #334155;
+    }
+    .anime-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+      border-color: #38bdf8;
+    }
+    .anime-card img {
+      width: 100%; height: 250px; object-fit: cover; display: block; background: #0f172a;
+    }
+    .anime-card .card-info { padding: 0.75rem; }
+    .anime-card .card-title {
+      font-size: 0.9rem; font-weight: 600; line-height: 1.3;
+      margin-bottom: 0.25rem;
+      display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .anime-card .card-meta {
+      font-size: 0.75rem; color: #94a3b8;
+      display: flex; gap: 0.5rem; flex-wrap: wrap;
+    }
+    .anime-card .card-meta span {
+      background: #0f172a; padding: 0.15rem 0.5rem; border-radius: 9999px;
+    }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(4px); display: none;
+      align-items: center; justify-content: center; padding: 1rem; z-index: 1000;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-content {
+      background: #1e293b; border-radius: 1rem; max-width: 800px; width: 100%;
+      max-height: 90vh; overflow-y: auto; position: relative;
+      border: 1px solid #334155; box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+    }
+    .modal-close {
+      position: absolute; top: 1rem; right: 1rem;
+      background: #0f172a; border: none; color: #e2e8f0;
+      font-size: 1.5rem; width: 2.5rem; height: 2.5rem;
+      border-radius: 50%; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; z-index: 10;
+    }
+    .modal-close:hover { background: #dc2626; }
+    .modal-body { display: flex; flex-direction: column; }
+    @media (min-width: 640px) { .modal-body { flex-direction: row; } }
+    .modal-image { flex: 0 0 200px; padding: 1.5rem; }
+    .modal-image img { width: 100%; border-radius: 0.5rem; object-fit: cover; }
+    .modal-info { flex: 1; padding: 1.5rem 1.5rem 1.5rem 0; }
+    @media (max-width: 639px) { .modal-info { padding: 0 1.5rem 1.5rem; } }
+    .modal-info h2 { font-size: 1.5rem; margin-bottom: 0.5rem; color: #f1f5f9; }
+    .modal-meta {
+      display: flex; flex-wrap: wrap; gap: 0.5rem 1rem;
+      margin-bottom: 1rem; font-size: 0.875rem; color: #94a3b8;
+    }
+    .modal-meta span { background: #0f172a; padding: 0.25rem 0.75rem; border-radius: 9999px; }
+    .modal-genres { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .modal-genres span {
+      background: #334155; padding: 0.25rem 0.75rem;
+      border-radius: 9999px; font-size: 0.75rem; color: #cbd5e1;
+    }
+    .modal-synopsis {
+      font-size: 0.95rem; line-height: 1.6; color: #cbd5e1; white-space: pre-line;
+    }
+
+    .loading, .error { text-align: center; padding: 2rem; font-size: 1.05rem; }
+    .error { color: #f87171; }
+    .error small { display: block; color: #94a3b8; margin-top: 0.5rem; font-size: 0.8rem; }
+    .spinner {
+      display: inline-block; width: 2rem; height: 2rem;
+      border: 3px solid #334155; border-top-color: #38bdf8;
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 0.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .load-more-container { text-align: center; margin-top: 2rem; }
+    .load-more-btn {
+      padding: 0.75rem 2rem; background: #38bdf8; color: #0f172a;
+      border: none; border-radius: 9999px; font-weight: 700;
+      cursor: pointer; font-size: 1rem;
+    }
+    .load-more-btn:hover { background: #7dd3fc; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Catálogo de Anime</h1>
+    <div class="stats" id="stats">Cargando datos...</div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Busca un anime por título..." />
+      <button id="searchBtn">Buscar</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="message" class="message"></div>
+    <div id="animeGrid" class="anime-grid"></div>
+    <div id="loadMoreContainer" class="load-more-container"></div>
+  </main>
+
+  <div id="modalOverlay" class="modal-overlay">
+    <div class="modal-content">
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    //  CONFIGURACIÓN
+    // ============================================================
+    const CSV_FILE = 'anime-standalone.csv'; // Nombre exacto del archivo
+    const TAMANO_PAGINA = 24;
+
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const animeGrid = document.getElementById('animeGrid');
+    const messageEl = document.getElementById('message');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalBody = document.getElementById('modalBody');
+    const modalClose = document.getElementById('modalClose');
+    const statsEl = document.getElementById('stats');
+    const loadMoreContainer = document.getElementById('loadMoreContainer');
+
+    let TODOS_LOS_ANIMES = [];
+    let ANIMES_FILTRADOS = [];
+    let paginasMostradas = 1;
+
+    // ============================================================
+    //  NORMALIZACIÓN DE COLUMNAS
+    //  El CSV puede usar snake_case, camelCase o dotted.case.
+    //  Convertimos todo a una forma comparable ("animeID" → "animeid").
+    // ============================================================
+    function normalizarClave(k) {
+      return String(k).toLowerCase().replace(/[\s._-]/g, '');
+    }
+
+    function getValor(fila, ...aliases) {
+      const claves = Object.keys(fila).map(k => ({ original: k, norm: normalizarClave(k) }));
+      for (const alias of aliases) {
+        const aliasNorm = normalizarClave(alias);
+        const match = claves.find(k => k.norm === aliasNorm);
+        if (match) {
+          const v = fila[match.original];
+          return v == null ? '' : String(v).trim();
+        }
+      }
+      return '';
+    }
+
+    // ============================================================
+    //  PARSEO DE GÉNEROS (soporta "Action, Adventure" y JSON arrays)
+    // ============================================================
+    function parseGeneros(raw) {
+      if (!raw) return [];
+      const s = raw.trim();
+      if (!s) return [];
+      // Algunos exports traen JSON array: ["Action","Fantasy"]
+      if (s.startsWith('[')) {
+        try {
+          const arr = JSON.parse(s.replace(/'/g, '"'));
+          return arr.map(g => (typeof g === 'string' ? g : (g && g.name) || '')).filter(Boolean);
+        } catch (e) { /* caer al split */ }
+      }
+      return s.split(/[,|]/).map(g => g.trim()).filter(Boolean);
+    }
+
+    // ============================================================
+    //  NORMALIZACIÓN DE UNA FILA DEL CSV
+    // ============================================================
+    function normalizarAnime(fila) {
+      const id = getValor(fila, 'anime_id', 'animeID', 'mal_id', 'id');
+      const titulo = getValor(fila, 'title', 'name');
+      const tituloIngles = getValor(fila, 'title_english', 'titleEnglish');
+      const tipo = getValor(fila, 'type');
+      const episodiosRaw = getValor(fila, 'episodes', 'num_episodes');
+      const estado = getValor(fila, 'status');
+      const scoreRaw = getValor(fila, 'score', 'rating');
+      const imagen = getValor(fila, 'image_url', 'imageURL', 'image', 'cover', 'poster');
+      const generosRaw = getValor(fila, 'genre', 'genres');
+      const sinopsis = getValor(fila, 'synopsis', 'description', 'summary');
+      const airedFrom = getValor(fila, 'aired_from', 'airedFrom', 'aired.from', 'year', 'start_date');
+
+      const generos = parseGeneros(generosRaw);
+      const episodios = episodiosRaw && !isNaN(Number(episodiosRaw)) ? Number(episodiosRaw) : null;
+      const score = scoreRaw && !isNaN(Number(scoreRaw)) ? Number(scoreRaw) : null;
+      const anio = airedFrom ? String(airedFrom).substring(0, 4) : '';
+
+      return {
+        mal_id: id,
+        title: titulo,
+        title_english: tituloIngles,
+        type: tipo,
+        episodes: episodios,
+        status: estado,
+        score: score,
+        synopsis: sinopsis,
+        genres: generos,
+        images: { jpg: { image_url: imagen } },
+        aired_year: anio
+      };
+    }
+
+    // ============================================================
+    //  CARGA DEL CSV
+    // ============================================================
+    async function cargarCSV() {
+      messageEl.innerHTML = '<div class="spinner"></div><p>Cargando catálogo desde CSV...</p>';
+
+      try {
+        const resultado = await new Promise((resolve, reject) => {
+          Papa.parse(CSV_FILE, {
+            download: true,
+            header: true,
+            skipEmptyLines: true,
+            dynamicTyping: false,
+            transformHeader: h => h.replace(/^\uFEFF/, '').trim(), // quitar BOM
+            complete: (results) => resolve(results),
+            error: (err) => reject(err)
+          });
+        });
+
+        if (resultado.errors && resultado.errors.length > 0) {
+          console.warn('Advertencias al parsear CSV:', resultado.errors.slice(0, 5));
+        }
+
+        const filas = resultado.data || [];
+        if (filas.length === 0) {
+          throw new Error('El CSV está vacío o no tiene filas válidas.');
+        }
+
+        // Mostrar las columnas detectadas (útil para depurar)
+        console.log('🔎 Columnas detectadas en el CSV:', Object.keys(filas[0]));
+
+        TODOS_LOS_ANIMES = filas
+          .map(normalizarAnime)
+          .filter(a => a.title && a.title.length > 0);
+
+        console.log(`✅ Catálogo cargado: ${TODOS_LOS_ANIMES.length} animes.`);
+        console.log('📌 Ejemplo de registro normalizado:', TODOS_LOS_ANIMES[0]);
+
+        statsEl.textContent = `${TODOS_LOS_ANIMES.length.toLocaleString()} series en el catálogo local.`;
+        messageEl.innerHTML = '';
+
+        buscar(''); // mostrar primera página
+
+      } catch (error) {
+        console.error('❌ Error cargando CSV:', error);
+        messageEl.innerHTML = `
+          <p class="error">
+            No se pudo cargar <strong>${CSV_FILE}</strong>.
+            <small>${error.message || error}</small>
+            <small>Sirve la carpeta con un servidor local (no uses file://).</small>
+          </p>`;
+        statsEl.textContent = 'Error al cargar datos.';
+      }
+    }
+
+    // ============================================================
+    //  BÚSQUEDA
+    // ============================================================
+    function buscar(query) {
+      const q = query.trim().toLowerCase();
+
+      if (!q) {
+        // Sin filtro: ordenar por puntuación descendente, luego por título
+        ANIMES_FILTRADOS = [...TODOS_LOS_ANIMES].sort((a, b) => {
+          const sa = a.score ?? 0, sb = b.score ?? 0;
+          if (sb !== sa) return sb - sa;
+          return (a.title || '').localeCompare(b.title || '');
+        });
+      } else {
+        ANIMES_FILTRADOS = TODOS_LOS_ANIMES.filter(a => {
+          const t1 = (a.title || '').toLowerCase();
+          const t2 = (a.title_english || '').toLowerCase();
+          return t1.includes(q) || t2.includes(q);
+        });
+      }
+
+      paginasMostradas = 1;
+      renderizarPagina(true);
+
+      if (ANIMES_FILTRADOS.length === 0) {
+        messageEl.innerHTML = `<p class="error">No se encontraron resultados para "${query}".</p>`;
+        statsEl.textContent = `${TODOS_LOS_ANIMES.length.toLocaleString()} series en catálogo · 0 coincidencias.`;
+      } else {
+        messageEl.innerHTML = '';
+        statsEl.textContent = `${ANIMES_FILTRADOS.length.toLocaleString()} series mostradas de ${TODOS_LOS_ANIMES.length.toLocaleString()}.`;
+      }
+    }
+
+    // ============================================================
+    //  RENDERIZADO CON PAGINACIÓN
+    // ============================================================
+    function tarjetaHTML(anime) {
+      const titulo = anime.title_english || anime.title || 'Sin título';
+      const imgUrl = anime.images?.jpg?.image_url || 'https://via.placeholder.com/225x318?text=Sin+Imagen';
+      const tipo = anime.type || '—';
+      const eps = anime.episodes ? `${anime.episodes} eps` : (anime.status || '—');
+      return `
+        <div class="anime-card" data-id="${anime.mal_id || ''}" data-title="${encodeURIComponent(titulo)}">
+          <img src="${imgUrl}" alt="${titulo}" loading="lazy"
+               onerror="this.src='https://via.placeholder.com/225x318?text=Sin+Imagen'" />
+          <div class="card-info">
+            <div class="card-title">${titulo}</div>
+            <div class="card-meta">
+              <span>${tipo}</span>
+              <span>${eps}</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderizarPagina(reset = false) {
+      if (reset) {
+        animeGrid.innerHTML = '';
+        loadMoreContainer.innerHTML = '';
+      }
+
+      const inicio = (paginasMostradas - 1) * TAMANO_PAGINA;
+      const fin = inicio + TAMANO_PAGINA;
+      const pagina = ANIMES_FILTRADOS.slice(inicio, fin);
+
+      if (pagina.length === 0) return;
+
+      animeGrid.insertAdjacentHTML('beforeend', pagina.map(tarjetaHTML).join(''));
+
+      if (fin < ANIMES_FILTRADOS.length) {
+        const restantes = ANIMES_FILTRADOS.length - fin;
+        loadMoreContainer.innerHTML =
+          `<button class="load-more-btn" id="loadMoreBtn">Cargar más (${restantes.toLocaleString()} restantes)</button>`;
+        document.getElementById('loadMoreBtn').addEventListener('click', () => {
+          paginasMostradas++;
+          renderizarPagina();
+        });
+      } else {
+        loadMoreContainer.innerHTML = '';
+      }
+    }
+
+    // ============================================================
+    //  MODAL DE DETALLE
+    // ============================================================
+    function abrirModal(id, tituloFallback) {
+      let anime = id
+        ? TODOS_LOS_ANIMES.find(a => String(a.mal_id) === String(id))
+        : null;
+
+      if (!anime && tituloFallback) {
+        const t = decodeURIComponent(tituloFallback).toLowerCase();
+        anime = TODOS_LOS_ANIMES.find(a =>
+          (a.title || '').toLowerCase() === t ||
+          (a.title_english || '').toLowerCase() === t
+        );
+      }
+
+      if (!anime) {
+        modalBody.innerHTML =
+          '<div style="padding:2rem;text-align:center;width:100%;"><p class="error">No se encontró la ficha.</p></div>';
+        modalOverlay.classList.add('active');
+        return;
+      }
+
+      const titulo = anime.title_english || anime.title || 'Sin título';
+      const imgUrl = anime.images?.jpg?.image_url || 'https://via.placeholder.com/300x450?text=Sin+Imagen';
+      const tipo = anime.type || '—';
+      const eps = anime.episodes ? `${anime.episodes} episodios` : '—';
+      const estado = anime.status || '—';
+      const puntuacion = anime.score ? `⭐ ${anime.score}` : '—';
+      const sinopsis = anime.synopsis || 'Sinopsis no disponible.';
+      const generos = anime.genres || [];
+      const anio = anime.aired_year || '';
+
+      modalBody.innerHTML = `
+        <div class="modal-image">
+          <img src="${imgUrl}" alt="${titulo}"
+               onerror="this.src='https://via.placeholder.com/300x450?text=Sin+Imagen'" />
+        </div>
+        <div class="modal-info">
+          <h2>${titulo}</h2>
+          <div class="modal-meta">
+            <span>${tipo}</span>
+            <span>${eps}</span>
+            <span>${estado}</span>
+            <span>${puntuacion}</span>
+            ${anio ? `<span>${anio}</span>` : ''}
+          </div>
+          <div class="modal-genres">
+            ${generos.map(g => `<span>${g}</span>`).join('')}
+          </div>
+          <div class="modal-synopsis">${sinopsis}</div>
+        </div>`;
+      modalOverlay.classList.add('active');
+    }
+
+    function cerrarModal() {
+      modalOverlay.classList.remove('active');
+    }
+
+    // ============================================================
+    //  EVENTOS
+    // ============================================================
+    searchBtn.addEventListener('click', () => buscar(searchInput.value));
+    searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') buscar(searchInput.value); });
+
+    animeGrid.addEventListener('click', e => {
+      const card = e.target.closest('.anime-card');
+      if (card) abrirModal(card.dataset.id, card.dataset.title);
+    });
+
+    modalClose.addEventListener('click', cerrarModal);
+    modalOverlay.addEventListener('click', e => {
+      if (e.target === modalOverlay) cerrarModal();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && modalOverlay.classList.contains('active')) cerrarModal();
+    });
+
+    // ============================================================
+    //  INICIO
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', cargarCSV);
+  </script>
+</body>
+</html>

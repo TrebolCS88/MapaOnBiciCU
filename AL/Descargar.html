@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Descargador de Catálogo de Anime</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a; color: #e2e8f0; padding: 2rem 1rem;
+      max-width: 900px; margin: 0 auto;
+    }
+    h1 {
+      text-align: center; font-size: 1.8rem; margin-bottom: 0.4rem;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle { text-align: center; color: #94a3b8; margin-bottom: 2rem; font-size: 0.9rem; }
+    .card {
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 0.75rem; padding: 1.5rem; margin-bottom: 1rem;
+    }
+    h2 { font-size: 1.05rem; margin-bottom: 1rem; color: #f1f5f9; }
+    .form-group { margin-bottom: 1rem; }
+    label { display: block; margin-bottom: 0.4rem; font-size: 0.85rem; color: #cbd5e1; }
+    input[type="number"] {
+      width: 100%; padding: 0.6rem 0.9rem;
+      border: 1px solid #334155; border-radius: 0.5rem;
+      background: #0f172a; color: #e2e8f0; font-size: 0.95rem; outline: none;
+    }
+    input[type="number"]:focus { border-color: #38bdf8; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .checkbox-row { display: flex; gap: 1.5rem; margin: 1rem 0; flex-wrap: wrap; }
+    .checkbox-row label {
+      display: flex; align-items: center; gap: 0.4rem;
+      cursor: pointer; font-size: 0.9rem; margin: 0;
+    }
+    input[type="checkbox"] { width: 1.05rem; height: 1.05rem; cursor: pointer; }
+    button {
+      padding: 0.7rem 1.4rem; border: none; border-radius: 0.5rem;
+      font-weight: 700; cursor: pointer; font-size: 0.95rem;
+      transition: background 0.2s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-primary:hover:not(:disabled) { background: #7dd3fc; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #ef4444; }
+    .btn-success { background: #22c55e; color: #0f172a; }
+    .btn-success:hover:not(:disabled) { background: #4ade80; }
+    .btn-secondary { background: #475569; color: #e2e8f0; }
+    .btn-secondary:hover:not(:disabled) { background: #64748b; }
+    .button-row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+    .progress-bar {
+      width: 100%; height: 1.5rem; background: #0f172a;
+      border-radius: 9999px; overflow: hidden;
+      margin: 1rem 0 0.5rem; border: 1px solid #334155;
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a78bfa);
+      transition: width 0.3s;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700; color: #0f172a;
+    }
+    .status-line {
+      display: flex; justify-content: space-between;
+      font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.5rem;
+      flex-wrap: wrap; gap: 0.5rem;
+    }
+    .log {
+      background: #0f172a; border: 1px solid #334155;
+      border-radius: 0.5rem; padding: 0.75rem;
+      font-family: 'Consolas', 'Courier New', monospace; font-size: 0.75rem;
+      color: #cbd5e1; height: 260px; overflow-y: auto; margin-top: 1rem;
+    }
+    .log-line { margin-bottom: 0.1rem; }
+    .log-ok { color: #22c55e; }
+    .log-err { color: #ef4444; }
+    .log-info { color: #38bdf8; }
+    .log-warn { color: #f59e0b; }
+    .info-box {
+      background: rgba(56, 189, 248, 0.1); border-left: 3px solid #38bdf8;
+      padding: 0.85rem 1rem; border-radius: 0.4rem;
+      font-size: 0.85rem; color: #cbd5e1; margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+    .info-box strong { color: #38bdf8; }
+    .info-box.ok { background: rgba(34, 197, 94, 0.1); border-color: #22c55e; }
+    .info-box.ok strong { color: #22c55e; }
+    .info-box.err { background: rgba(239, 68, 68, 0.1); border-color: #ef4444; }
+    .info-box.err strong { color: #ef4444; }
+    .preview-box {
+      background: #0f172a; border: 1px dashed #334155;
+      border-radius: 0.5rem; padding: 0.75rem 1rem;
+      font-size: 0.83rem; color: #cbd5e1; margin-top: 1rem;
+      line-height: 1.55;
+    }
+    .preview-box .preview-title {
+      color: #38bdf8; font-weight: 700; margin-bottom: 0.35rem;
+    }
+    .preview-box .preview-range { color: #f59e0b; font-weight: 600; }
+    .preview-box .preview-item { color: #e2e8f0; }
+    .preview-box.err { border-color: #ef4444; }
+    .preview-box.err .preview-title { color: #ef4444; }
+  </style>
+</head>
+<body>
+
+  <h1>Descargador de Catálogo de Anime</h1>
+  <p class="subtitle">Genera un ZIP con las imágenes, los datos y las sinopsis de tu catálogo</p>
+
+  <div class="info-box" id="infoBox">
+    <strong>⏳ Cargando catálogo…</strong> Si este mensaje no cambia en unos segundos, usa el botón de abajo para seleccionar el archivo CSV manualmente.
+    <br><br>
+    <input type="file" id="fileInput" accept=".csv" style="color:#cbd5e1;font-size:0.85rem;">
+  </div>
+
+  <div class="card">
+    <h2>⚙️ Configuración</h2>
+    <div class="row">
+      <div class="form-group">
+        <label for="desde">Empezar desde la posición # (0 = primero)</label>
+        <input type="number" id="desde" value="0" min="0" step="1" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="cantidad">Cantidad a procesar</label>
+        <input type="number" id="cantidad" value="100" min="1" step="1" autocomplete="off">
+      </div>
+    </div>
+    <div class="checkbox-row">
+      <label><input type="checkbox" id="chkImagenes" checked> Descargar imágenes</label>
+      <label><input type="checkbox" id="chkSinopsis" checked> Obtener sinopsis</label>
+    </div>
+
+    <!-- Vista previa del rango seleccionado -->
+    <div class="preview-box" id="previewBox">
+      <div class="preview-title">👁️ Vista previa del rango</div>
+      <div id="previewContent">Cargando catálogo…</div>
+    </div>
+
+    <div class="button-row">
+      <button id="btnStart" class="btn-primary">▶️ Iniciar descarga</button>
+      <button id="btnStop" class="btn-danger" disabled>⏹️ Detener</button>
+      <button id="btnZip" class="btn-success" disabled>💾 Descargar ZIP</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📊 Progreso</h2>
+    <div class="status-line">
+      <span id="statusText">Esperando configuración…</span>
+      <span id="timeText"></span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <script>
+    // ============================================================
+    //  CONFIGURACIÓN
+    // ============================================================
+    const PROXIES = [
+      u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+      u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`
+    ];
+
+    const $ = id => document.getElementById(id);
+
+    let TODOS_ANIMES = [];
+    let estado = 'idle';
+    let zip = null;
+    let catalogo = [];
+    let erroresImg = 0;
+    let erroresSin = 0;
+
+    // ============================================================
+    //  LOG
+    // ============================================================
+    function log(msg, tipo = 'info') {
+      const el = $('log');
+      const div = document.createElement('div');
+      div.className = 'log-line log-' + tipo;
+      div.textContent = msg;
+      el.appendChild(div);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    // ============================================================
+    //  CARGA DEL CSV
+    // ============================================================
+    async function cargarCSV() {
+      try {
+        const resp = await fetch('anime-standalone.csv');
+        if (!resp.ok) throw new Error('No encontrado');
+        const texto = await resp.text();
+        procesarCSV(texto);
+      } catch (e) {
+        $('infoBox').innerHTML = `
+          <strong>📁 Selecciona tu archivo CSV</strong><br>
+          No se pudo cargar automáticamente. Usa el botón de abajo para buscarlo en tu equipo.<br><br>
+          <input type="file" id="fileInput" accept=".csv" style="color:#cbd5e1;font-size:0.85rem;">
+        `;
+        document.getElementById('fileInput').addEventListener('change', async (ev) => {
+          const file = ev.target.files[0];
+          if (!file) return;
+          const texto = await file.text();
+          procesarCSV(texto);
+        });
+      }
+    }
+
+    function procesarCSV(texto) {
+      const resultado = Papa.parse(texto, {
+        header: true, skipEmptyLines: true,
+        transformHeader: h => h.replace(/^\uFEFF/, '').trim()
+      });
+
+      TODOS_LOS_ANIMES = resultado.data.filter(a => a.title && a.title.trim().length > 0);
+      if (TODOS_LOS_ANIMES.length === 0) {
+        $('infoBox').innerHTML = '<strong class="err">❌ El CSV está vacío o no tiene el formato esperado.</strong>';
+        return;
+      }
+
+      $('infoBox').innerHTML = `
+        <strong class="ok">✅ Catálogo cargado: ${TODOS_LOS_ANIMES.length.toLocaleString('es-ES')} animes disponibles.</strong>
+        Configura las opciones de abajo y pulsa "Iniciar descarga".
+      `;
+
+      $('cantidad').max = TODOS_LOS_ANIMES.length;
+      $('desde').max = TODOS_LOS_ANIMES.length - 1;
+      $('statusText').textContent = 'Listo para empezar';
+      log(`✅ CSV cargado: ${TODOS_LOS_ANIMES.length} animes`, 'ok');
+
+      actualizarVistaPrevia();
+    }
+
+    // ============================================================
+    //  VISTA PREVIA DEL RANGO
+    // ============================================================
+    function leerEntero(id, defecto = 0) {
+      const raw = $(id).value;
+      const limpio = String(raw).trim();
+      if (limpio === '') return defecto;
+      const n = parseInt(limpio, 10);
+      return Number.isFinite(n) ? n : defecto;
+    }
+
+    function calcularRango() {
+      const total = TODOS_LOS_ANIMES.length;
+      let desde = leerEntero('desde', 0);
+      if (desde < 0) desde = 0;
+      if (desde > total - 1) desde = Math.max(0, total - 1);
+
+      let cantidad = leerEntero('cantidad', 100);
+      if (cantidad < 1) cantidad = 1;
+
+      const fin = Math.min(desde + cantidad, total);
+      return { total, desde, cantidad, fin, efectivos: Math.max(0, fin - desde) };
+    }
+
+    function actualizarVistaPrevia() {
+      const box = $('previewBox');
+      const content = $('previewContent');
+
+      if (TODOS_LOS_ANIMES.length === 0) {
+        content.textContent = 'Cargando catálogo…';
+        return;
+      }
+
+      const { total, desde, fin, efectivos } = calcularRango();
+
+      if (efectivos <= 0) {
+        box.classList.add('err');
+        content.innerHTML = `<span class="preview-range">⚠️ Rango inválido</span><br>
+          El valor "Empezar desde" (${desde}) está fuera del catálogo (0 a ${total - 1}).`;
+        return;
+      }
+
+      box.classList.remove('err');
+
+      const primero = TODOS_LOS_ANIMES[desde];
+      const ultimo = TODOS_LOS_ANIMES[fin - 1];
+      const tituloDe = a => (a.titleEn || a.title || 'Sin título').toString();
+
+      content.innerHTML = `
+        <span class="preview-range">Se procesarán ${efectivos.toLocaleString('es-ES')} animes</span>
+        (del índice <strong>${desde}</strong> al <strong>${fin - 1}</strong>):<br>
+        <span class="preview-item">🔹 Primero: <strong>${tituloDe(primero)}</strong> (id ${primero.id || '?'})</span><br>
+        <span class="preview-item">🔹 Último: <strong>${tituloDe(ultimo)}</strong> (id ${ultimo.id || '?'})</span>
+      `;
+    }
+
+    // ============================================================
+    //  DESCARGA DE IMAGEN
+    // ============================================================
+    async function descargarImagen(url) {
+      const intentar = async (u) => {
+        const r = await fetch(u);
+        if (!r.ok) return null;
+        const ct = r.headers.get('content-type') || '';
+        let ext = 'jpg';
+        if (ct.includes('png')) ext = 'png';
+        else if (ct.includes('webp')) ext = 'webp';
+        else if (ct.includes('gif')) ext = 'gif';
+        const blob = await r.blob();
+        if (blob.size === 0) return null;
+        return { blob, ext };
+      };
+
+      try {
+        const r = await intentar(url);
+        if (r) return r;
+      } catch (e) {}
+
+      for (const proxy of PROXIES) {
+        try {
+          const r = await intentar(proxy(url));
+          if (r) return r;
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    // ============================================================
+    //  BÚSQUEDA DE SINOPSIS EN KITSU
+    // ============================================================
+    async function buscarSinopsisKitsu(titulo) {
+      if (!titulo) return null;
+      const apiUrl = `https://kitsu.io/api/edge/anime?filter[text]=${encodeURIComponent(titulo)}&page[limit]=1`;
+
+      const extraer = (data) => {
+        const s = data?.data?.[0]?.attributes?.synopsis;
+        if (!s) return null;
+        return s.replace(/\r\n/g, '\n').trim() || null;
+      };
+
+      try {
+        const r = await fetch(apiUrl, { headers: { Accept: 'application/vnd.api+json' } });
+        if (r.ok) {
+          const d = await r.json();
+          const s = extraer(d);
+          if (s) return s;
+        }
+      } catch (e) {}
+
+      for (const proxy of PROXIES) {
+        try {
+          const r = await fetch(proxy(apiUrl));
+          if (r.ok) {
+            const d = await r.json();
+            const s = extraer(d);
+            if (s) return s;
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    async function obtenerSinopsis(tituloEn, tituloRomaji) {
+      for (const t of [tituloEn, tituloRomaji].filter(Boolean)) {
+        const s = await buscarSinopsisKitsu(t);
+        if (s) return s;
+      }
+      return null;
+    }
+
+    // ============================================================
+    //  UTILIDADES
+    // ============================================================
+    function formatearTiempo(ms) {
+      if (ms < 1000) return '';
+      const s = Math.round(ms / 1000);
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}m ${r}s`;
+    }
+
+    function actualizarProgreso(hechos, total, inicio, tituloActual) {
+      const pct = Math.round((hechos / total) * 100);
+      $('progressFill').style.width = pct + '%';
+      $('progressFill').textContent = pct + '%';
+      $('statusText').textContent = `${hechos} / ${total} · ${tituloActual.slice(0, 40)}${tituloActual.length > 40 ? '…' : ''}`;
+      if (inicio && hechos > 0) {
+        const transcurrido = Date.now() - inicio;
+        const restante = (transcurrido / hechos) * (total - hechos);
+        $('timeText').textContent = `Restante aprox: ${formatearTiempo(restante)}`;
+      }
+    }
+
+    // ============================================================
+    //  PROCESO PRINCIPAL
+    // ============================================================
+    async function iniciarDescarga() {
+      if (TODOS_LOS_ANIMES.length === 0) {
+        alert('Espera a que se cargue el CSV primero.');
+        return;
+      }
+
+      // --- LECTURA ROBUSTA DE LOS INPUTS ---
+      const desdeRaw = $('desde').value;
+      const cantidadRaw = $('cantidad').value;
+      const desde = parseInt(desdeRaw, 10);
+      const cantidad = parseInt(cantidadRaw, 10);
+
+      console.log('[Descargador] Valores leídos → desde:', desde, '| cantidad:', cantidad);
+      log(`🔍 Valores leídos: desde = "${desdeRaw}" → ${desde}, cantidad = "${cantidadRaw}" → ${cantidad}`, 'info');
+
+      if (!Number.isFinite(desde) || desde < 0) {
+        alert('El campo "Empezar desde" debe ser un número entero mayor o igual a 0.');
+        return;
+      }
+      if (!Number.isFinite(cantidad) || cantidad < 1) {
+        alert('El campo "Cantidad" debe ser un número entero mayor o igual a 1.');
+        return;
+      }
+      if (desde >= TODOS_LOS_ANIMES.length) {
+        alert(`El valor "Empezar desde" (${desde}) supera el total de animes (${TODOS_LOS_ANIMES.length}). Debe estar entre 0 y ${TODOS_LOS_ANIMES.length - 1}.`);
+        return;
+      }
+
+      const fin = Math.min(desde + cantidad, TODOS_LOS_ANIMES.length);
+      const total = fin - desde;
+
+      if (total <= 0) {
+        alert('El rango resultante está vacío. Revisa los valores.');
+        return;
+      }
+
+      const conImagenes = $('chkImagenes').checked;
+      const conSinopsis = $('chkSinopsis').checked;
+
+      if (!conImagenes && !conSinopsis) {
+        alert('Selecciona al menos una opción (imágenes o sinopsis).');
+        return;
+      }
+
+      // Confirmación con el rango real
+      const primero = TODOS_LOS_ANIMES[desde];
+      const ultimo = TODOS_LOS_ANIMES[fin - 1];
+      const tituloDe = a => (a.titleEn || a.title || 'Sin título').toString();
+      const msg = `Se procesarán ${total} animes (del índice ${desde} al ${fin - 1}):\n\n` +
+                  `• Primero: ${tituloDe(primero)} (id ${primero.id || '?'})\n` +
+                  `• Último:  ${tituloDe(ultimo)} (id ${ultimo.id || '?'})\n\n` +
+                  `¿Continuar?`;
+      if (!confirm(msg)) {
+        log('⏸️ Descarga cancelada por el usuario.', 'warn');
+        return;
+      }
+
+      // --- INICIO ---
+      estado = 'running';
+      zip = new JSZip();
+      const carpetaImgs = conImagenes ? zip.folder('imagenes') : null;
+      catalogo = [];
+      erroresImg = 0;
+      erroresSin = 0;
+
+      $('btnStart').disabled = true;
+      $('btnStop').disabled = false;
+      $('btnZip').disabled = true;
+      $('log').innerHTML = '';
+      $('progressFill').style.width = '0%';
+      $('progressFill').textContent = '0%';
+
+      log(`🚀 Iniciando descarga: ${total} animes (índices ${desde} a ${fin - 1})`, 'info');
+      log(`   Imágenes: ${conImagenes ? 'SÍ' : 'NO'} · Sinopsis: ${conSinopsis ? 'SÍ' : 'NO'}`, 'info');
+      log('', 'info');
+
+      const inicio = Date.now();
+
+      for (let i = desde; i < fin; i++) {
+        if (estado !== 'running') {
+          log('⏹️ Detenido por el usuario.', 'warn');
+          break;
+        }
+
+        const fila = TODOS_LOS_ANIMES[i];
+        const id = fila.id || `idx_${i}`;
+        const tituloEn = (fila.titleEn || '').trim();
+        const tituloRomaji = (fila.title || '').trim();
+        const tituloMostrar = tituloEn || tituloRomaji || `anime_${id}`;
+
+        const item = { ...fila, imagen_local: null, sinopsis: null };
+        log(`[${i - desde + 1}/${total}] (#${i}) ${tituloMostrar}`, 'info');
+
+        if (conImagenes && fila.image) {
+          const desc = await descargarImagen(fila.image);
+          if (desc) {
+            const nombre = `${id}.${desc.ext}`;
+            carpetaImgs.file(nombre, desc.blob);
+            item.imagen_local = `./imagenes/${nombre}`;
+            log(`   ✅ Imagen (${(desc.blob.size / 1024).toFixed(1)} KB, .${desc.ext})`, 'ok');
+          } else {
+            erroresImg++;
+            log(`   ❌ Imagen no descargada`, 'err');
+          }
+        }
+
+        if (conSinopsis) {
+          const sin = await obtenerSinopsis(tituloEn, tituloRomaji);
+          if (sin) {
+            item.sinopsis = sin;
+            log(`   ✅ Sinopsis (${sin.length} caracteres)`, 'ok');
+          } else {
+            erroresSin++;
+            log(`   ⚠️ Sinopsis no disponible`, 'warn');
+          }
+          await new Promise(r => setTimeout(r, 350));
+        }
+
+        catalogo.push(item);
+        actualizarProgreso(i - desde + 1, total, inicio, tituloMostrar);
+      }
+
+      zip.file('catalogo-final.json', JSON.stringify(catalogo, null, 2));
+
+      estado = 'done';
+      $('btnStart').disabled = false;
+      $('btnStop').disabled = true;
+      $('btnZip').disabled = false;
+      $('timeText').textContent = '';
+
+      log('', 'info');
+      log('🎉 ¡Completado!', 'ok');
+      log(`   Procesados: ${catalogo.length}`, 'ok');
+      log(`   Errores de imagen: ${erroresImg}`, erroresImg > 0 ? 'warn' : 'ok');
+      log(`   Sinopsis no disponibles: ${erroresSin}`, erroresSin > 0 ? 'warn' : 'ok');
+      log('', 'info');
+      log('👉 Pulsa "Descargar ZIP" para guardar todo.', 'info');
+    }
+
+    // ============================================================
+    //  GENERAR Y DESCARGAR EL ZIP
+    // ============================================================
+    async function descargarZip() {
+      if (!zip) return;
+      $('btnZip').disabled = true;
+      log('📦 Generando ZIP, por favor espera…', 'info');
+
+      try {
+        const blob = await zip.generateAsync({
+          type: 'blob',
+          compression: 'DEFLATE',
+          compressionOptions: { level: 1 }
+        }, (meta) => {
+          $('statusText').textContent = `Comprimiendo ZIP: ${Math.round(meta.percent)}%`;
+        });
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `catalogo-anime-${Date.now()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        log(`✅ ZIP generado (${(blob.size / 1024 / 1024).toFixed(1)} MB) y descargado.`, 'ok');
+        $('statusText').textContent = 'ZIP descargado';
+      } catch (e) {
+        log(`❌ Error generando ZIP: ${e.message}`, 'err');
+      } finally {
+        $('btnZip').disabled = false;
+      }
+    }
+
+    // ============================================================
+    //  EVENTOS
+    // ============================================================
+    $('btnStart').addEventListener('click', iniciarDescarga);
+    $('btnStop').addEventListener('click', () => {
+      estado = 'stopped';
+      $('btnStop').disabled = true;
+    });
+    $('btnZip').addEventListener('click', descargarZip);
+
+    // Actualizar vista previa al cambiar los inputs
+    $('desde').addEventListener('input', actualizarVistaPrevia);
+    $('desde').addEventListener('change', actualizarVistaPrevia);
+    $('cantidad').addEventListener('input', actualizarVistaPrevia);
+    $('cantidad').addEventListener('change', actualizarVistaPrevia);
+
+    document.addEventListener('DOMContentLoaded', cargarCSV);
+  </script>
+</body>
+</html>

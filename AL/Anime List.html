@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo de Anime (CSV + Kitsu + Traducción)</title>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a; color: #e2e8f0; padding: 1.5rem;
+    }
+    header { text-align: center; margin-bottom: 1.5rem; }
+    h1 {
+      font-size: 2rem; font-weight: 700;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; margin-bottom: 0.5rem;
+    }
+    .stats { color: #94a3b8; font-size: 0.85rem; margin-bottom: 1rem; }
+    .search-box {
+      display: flex; justify-content: center; gap: 0.5rem;
+      max-width: 600px; margin: 0 auto;
+    }
+    .search-box input {
+      flex: 1; padding: 0.75rem 1rem;
+      border: 1px solid #334155; border-radius: 9999px;
+      background: #1e293b; color: #e2e8f0; font-size: 1rem; outline: none;
+    }
+    .search-box input:focus { border-color: #38bdf8; }
+    .search-box button {
+      padding: 0.75rem 1.5rem; border: none; border-radius: 9999px;
+      background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer;
+    }
+    .search-box button:hover { background: #7dd3fc; }
+
+    .anime-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 1.25rem; margin-top: 2rem;
+    }
+    .anime-card {
+      background: #1e293b; border-radius: 0.75rem; overflow: hidden;
+      cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+      border: 1px solid #334155; position: relative;
+    }
+    .anime-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+      border-color: #38bdf8;
+    }
+    .anime-card img {
+      width: 100%; height: 250px; object-fit: cover; display: block; background: #0f172a;
+    }
+    .anime-card .score-badge {
+      position: absolute; top: 0.5rem; right: 0.5rem;
+      background: rgba(15, 23, 42, 0.85); color: #fbbf24;
+      padding: 0.2rem 0.5rem; border-radius: 9999px;
+      font-size: 0.75rem; font-weight: 700; backdrop-filter: blur(4px);
+    }
+    .anime-card .card-info { padding: 0.75rem; }
+    .anime-card .card-title {
+      font-size: 0.9rem; font-weight: 600; line-height: 1.3;
+      margin-bottom: 0.25rem;
+      display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .anime-card .card-meta {
+      font-size: 0.72rem; color: #94a3b8;
+      display: flex; gap: 0.35rem; flex-wrap: wrap;
+    }
+    .anime-card .card-meta span {
+      background: #0f172a; padding: 0.15rem 0.5rem; border-radius: 9999px;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(4px); display: none;
+      align-items: center; justify-content: center; padding: 1rem; z-index: 1000;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-content {
+      background: #1e293b; border-radius: 1rem; max-width: 850px; width: 100%;
+      max-height: 90vh; overflow-y: auto; position: relative;
+      border: 1px solid #334155; box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+    }
+    .modal-close {
+      position: absolute; top: 1rem; right: 1rem;
+      background: #0f172a; border: none; color: #e2e8f0;
+      font-size: 1.5rem; width: 2.5rem; height: 2.5rem;
+      border-radius: 50%; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; z-index: 10;
+    }
+    .modal-close:hover { background: #dc2626; }
+    .modal-body { display: flex; flex-direction: column; }
+    @media (min-width: 700px) { .modal-body { flex-direction: row; } }
+    .modal-image { flex: 0 0 240px; padding: 1.5rem; }
+    .modal-image img { width: 100%; border-radius: 0.5rem; object-fit: cover; display: block; }
+    .modal-info { flex: 1; padding: 1.5rem 1.5rem 1.5rem 0; }
+    @media (max-width: 699px) { .modal-info { padding: 0 1.5rem 1.5rem; } }
+    .modal-info h2 { font-size: 1.4rem; margin-bottom: 0.25rem; color: #f1f5f9; line-height: 1.3; }
+    .modal-subtitle {
+      font-size: 0.85rem; color: #94a3b8; margin-bottom: 1rem; font-style: italic;
+    }
+    .modal-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.25rem; }
+    .badge {
+      padding: 0.25rem 0.75rem; border-radius: 9999px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .badge-type { background: #38bdf8; color: #0f172a; }
+    .badge-score { background: #fbbf24; color: #0f172a; }
+    .badge-status { background: #22c55e; color: #0f172a; }
+    .badge-rating { background: #a78bfa; color: #0f172a; }
+    .badge-airing { background: #f59e0b; color: #0f172a; }
+
+    .modal-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem 1.25rem; margin-bottom: 1.25rem;
+    }
+    .modal-fields > div { border-left: 2px solid #334155; padding-left: 0.75rem; }
+    .modal-fields dt {
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;
+      color: #94a3b8; margin-bottom: 0.15rem;
+    }
+    .modal-fields dd { font-size: 0.95rem; color: #e2e8f0; font-weight: 500; }
+
+    .modal-genres-label {
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;
+      color: #94a3b8; margin-bottom: 0.5rem;
+    }
+    .modal-genres { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+    .modal-genres span {
+      background: #334155; padding: 0.25rem 0.75rem;
+      border-radius: 9999px; font-size: 0.75rem; color: #cbd5e1;
+    }
+
+    .synopsis-block {
+      margin-top: 1rem; padding-top: 1rem;
+      border-top: 1px solid #334155;
+    }
+    .synopsis-label {
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;
+      color: #94a3b8; margin-bottom: 0.5rem;
+    }
+    .synopsis-text {
+      font-size: 0.9rem; line-height: 1.6; color: #cbd5e1;
+      white-space: pre-line;
+    }
+    .synopsis-loading {
+      font-size: 0.85rem; color: #38bdf8;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .synopsis-loading .mini-spinner {
+      width: 1rem; height: 1rem; border: 2px solid #334155;
+      border-top-color: #38bdf8; border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    .translate-btn {
+      margin-top: 0.75rem;
+      padding: 0.5rem 1rem;
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      border-radius: 9999px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.2s;
+    }
+    .translate-btn:hover:not(:disabled) { background: #7dd3fc; }
+    .translate-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .loading, .error { text-align: center; padding: 2rem; font-size: 1.05rem; }
+    .error { color: #f87171; }
+    .error small { display: block; color: #94a3b8; margin-top: 0.5rem; font-size: 0.8rem; }
+    .spinner {
+      display: inline-block; width: 2rem; height: 2rem;
+      border: 3px solid #334155; border-top-color: #38bdf8;
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 0.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .load-more-container { text-align: center; margin-top: 2rem; }
+    .load-more-btn {
+      padding: 0.75rem 2rem; background: #38bdf8; color: #0f172a;
+      border: none; border-radius: 9999px; font-weight: 700;
+      cursor: pointer; font-size: 1rem;
+    }
+    .load-more-btn:hover { background: #7dd3fc; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Catálogo de Anime</h1>
+    <div class="stats" id="stats">Cargando datos...</div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Busca por título (romaji, inglés o japonés)..." />
+      <button id="searchBtn">Buscar</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="message" class="message"></div>
+    <div id="animeGrid" class="anime-grid"></div>
+    <div id="loadMoreContainer" class="load-more-container"></div>
+  </main>
+
+  <div id="modalOverlay" class="modal-overlay">
+    <div class="modal-content">
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    //  CONFIGURACIÓN
+    // ============================================================
+    const CSV_FILE = 'anime-standalone.csv';
+    const TAMANO_PAGINA = 24;
+
+    const KITSU_BASE = 'https://kitsu.io/api/edge/anime';
+    const CORS_PROXY = 'https://corsproxy.io/?';
+    const MYMEMORY_URL = 'https://api.mymemory.translated.net/get';
+
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const animeGrid = document.getElementById('animeGrid');
+    const messageEl = document.getElementById('message');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalBody = document.getElementById('modalBody');
+    const modalClose = document.getElementById('modalClose');
+    const statsEl = document.getElementById('stats');
+    const loadMoreContainer = document.getElementById('loadMoreContainer');
+
+    let TODOS_LOS_ANIMES = [];
+    let ANIMES_FILTRADOS = [];
+    let paginasMostradas = 1;
+
+    // Caché: clave = título usado para la búsqueda, valor = null | { text, translated, original }
+    const cacheSinopsis = new Map();
+
+    // ============================================================
+    //  TRADUCCIÓN DE GÉNEROS
+    // ============================================================
+    const MAPA_GENEROS = {
+      "Action": "Acción", "Adventure": "Aventura", "Avant Garde": "Vanguardia",
+      "Award Winning": "Galardonado", "Boys Love": "Boys Love", "Comedy": "Comedia",
+      "Drama": "Drama", "Fantasy": "Fantasía", "Girls Love": "Girls Love",
+      "Gourmet": "Gourmet", "Horror": "Terror", "Mystery": "Misterio",
+      "Romance": "Romance", "Sci-Fi": "Ciencia Ficción", "Slice of Life": "Recuentos de la vida",
+      "Sports": "Deportes", "Supernatural": "Sobrenatural", "Suspense": "Suspense",
+      "Ecchi": "Ecchi", "Erotica": "Erótica", "Hentai": "Hentai",
+      "Adult Cast": "Reparto Adulto", "Anthropomorphic": "Antropomórfico", "CGDCT": "CGDCT",
+      "Childcare": "Cuidado Infantil", "Combat Sports": "Deportes de Combate",
+      "Crossdressing": "Crossdressing", "Delinquents": "Delincuentes", "Detective": "Detective",
+      "Educational": "Educativo", "Gag Humor": "Humor Absurdo", "Gore": "Gore",
+      "Harem": "Harem", "High Stakes Game": "Juego de Alto Riesgo", "Historical": "Histórico",
+      "Idols (Female)": "Idols (Femeninas)", "Idols (Male)": "Idols (Masculinos)",
+      "Isekai": "Isekai", "Iyashikei": "Iyashikei (Relajante)", "Josei": "Josei",
+      "Kids": "Infantil", "Love Polygon": "Triángulo Amoroso", "Magical Sex Shift": "Cambio de Sexo Mágico",
+      "Mahou Shoujo": "Chica Mágica", "Martial Arts": "Artes Marciales", "Mecha": "Mecha",
+      "Medical": "Médico", "Military": "Militar", "Music": "Música", "Mythology": "Mitología",
+      "Organized Crime": "Crimen Organizado", "Otaku Culture": "Cultura Otaku",
+      "Parody": "Parodia", "Performing Arts": "Artes Escénicas", "Pets": "Mascotas",
+      "Psychological": "Psicológico", "Racing": "Carreras", "Reincarnation": "Reencarnación",
+      "Reverse Harem": "Harem Inverso", "Samurai": "Samurái", "School": "Escuela",
+      "Seinen": "Seinen", "Shoujo": "Shoujo", "Shounen": "Shounen",
+      "Showbiz": "Mundo del Espectáculo", "Space": "Espacio", "Strategy Game": "Juego de Estrategia",
+      "Super Power": "Superpoderes", "Survival": "Supervivencia",
+      "Team Sports": "Deportes de Equipo", "Time Travel": "Viaje en el Tiempo",
+      "Vampire": "Vampiro", "Video Game": "Videojuego", "Visual Arts": "Artes Visuales",
+      "Workplace": "Entorno Laboral"
+    };
+
+    function traducirGenero(genero) {
+      return MAPA_GENEROS[genero] || genero;
+    }
+
+    // ============================================================
+    //  UTILIDADES
+    // ============================================================
+    function normalizarClave(k) {
+      return String(k).toLowerCase().replace(/[\s._-]/g, '');
+    }
+
+    function getValor(fila, ...aliases) {
+      const claves = Object.keys(fila).map(k => ({ original: k, norm: normalizarClave(k) }));
+      for (const alias of aliases) {
+        const aliasNorm = normalizarClave(alias);
+        const match = claves.find(k => k.norm === aliasNorm);
+        if (match) {
+          const v = fila[match.original];
+          return v == null ? '' : String(v).trim();
+        }
+      }
+      return '';
+    }
+
+    function parseLista(raw) {
+      if (!raw) return [];
+      return raw.split(',').map(s => s.trim()).filter(Boolean);
+    }
+
+    function num(valor) {
+      if (valor === '' || valor == null) return null;
+      const n = Number(valor);
+      return isNaN(n) ? null : n;
+    }
+
+    const MAPA_TIPO = { tv: 'TV', movie: 'Película', ova: 'OVA', ona: 'ONA', special: 'Especial', tv_special: 'Especial TV', music: 'Música' };
+    const MAPA_ESTADO = { finished_airing: 'Finalizado', currently_airing: 'En emisión', not_yet_aired: 'Próximamente' };
+    const MAPA_RATING = { g: 'G (todas las edades)', pg: 'PG (infantil)', pg_13: 'PG-13 (13+)', r: 'R (17+)', 'r+': 'R+ (18+ leve)', rx: 'RX (adulto)' };
+
+    function traducirTipo(t) { return MAPA_TIPO[String(t).toLowerCase()] || t || '—'; }
+    function traducirEstado(s) { return MAPA_ESTADO[s] || s || '—'; }
+    function traducirRating(r) { return MAPA_RATING[String(r).toLowerCase()] || r || '—'; }
+    function formatearDuracion(seg) {
+      if (!seg) return '—';
+      const min = Math.round(seg / 60);
+      if (min < 60) return `${min} min/ep`;
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      return m ? `${h}h ${m}min/ep` : `${h}h/ep`;
+    }
+    function formatearNumero(n) { return n == null ? '—' : n.toLocaleString('es-ES'); }
+    function formatearFecha(s) { return s ? (s.length >= 10 ? s.substring(0, 10) : s) : ''; }
+
+    // ============================================================
+    //  NORMALIZACIÓN DEL CSV
+    // ============================================================
+    function normalizarAnime(fila) {
+      return {
+        mal_id: getValor(fila, 'id'),
+        title: getValor(fila, 'title'),
+        title_japanese: getValor(fila, 'titleJa'),
+        title_english: getValor(fila, 'titleEn'),
+        image_url: getValor(fila, 'image'),
+        score: num(getValor(fila, 'mean')),
+        rank: num(getValor(fila, 'rank')),
+        members: num(getValor(fila, 'num_list_users')),
+        scored_by: num(getValor(fila, 'num_scoring_users')),
+        episodes: num(getValor(fila, 'num_episodes')),
+        start_date: getValor(fila, 'start_date'),
+        end_date: getValor(fila, 'end_date'),
+        media_type: getValor(fila, 'media_type'),
+        status: getValor(fila, 'status'),
+        rating: getValor(fila, 'rating'),
+        duration: num(getValor(fila, 'average_episode_duration')),
+        genres: parseLista(getValor(fila, 'genres')),
+        studios: parseLista(getValor(fila, 'studios'))
+      };
+    }
+
+    // ============================================================
+    //  CARGA DEL CSV
+    // ============================================================
+    async function cargarCSV() {
+      messageEl.innerHTML = '<div class="spinner"></div><p>Cargando catálogo desde CSV...</p>';
+      try {
+        const resultado = await new Promise((resolve, reject) => {
+          Papa.parse(CSV_FILE, {
+            download: true, header: true, skipEmptyLines: true,
+            transformHeader: h => h.replace(/^\uFEFF/, '').trim(),
+            complete: resolve, error: reject
+          });
+        });
+
+        if (resultado.errors.length > 0) console.warn('Advertencias CSV:', resultado.errors.slice(0, 5));
+
+        TODOS_LOS_ANIMES = resultado.data
+          .map(normalizarAnime)
+          .filter(a => a.title && a.title.length > 0);
+
+        console.log(`✅ Catálogo cargado: ${TODOS_LOS_ANIMES.length} animes.`);
+        statsEl.textContent = `${TODOS_LOS_ANIMES.length.toLocaleString('es-ES')} series en el catálogo.`;
+        messageEl.innerHTML = '';
+        buscar('');
+      } catch (error) {
+        console.error('❌ Error CSV:', error);
+        messageEl.innerHTML = `<p class="error">No se pudo cargar <strong>${CSV_FILE}</strong>.<small>${error.message}</small></p>`;
+        statsEl.textContent = 'Error al cargar datos.';
+      }
+    }
+
+    // ============================================================
+    //  BÚSQUEDA Y RENDERIZADO
+    // ============================================================
+    function ordenPorDefecto(a, b) {
+      const sa = a.score ?? -1, sb = b.score ?? -1;
+      if (sb !== sa) return sb - sa;
+      return (a.title || '').localeCompare(b.title || '');
+    }
+
+    function buscar(query) {
+      const q = query.trim().toLowerCase();
+      ANIMES_FILTRADOS = !q ? [...TODOS_LOS_ANIMES].sort(ordenPorDefecto) :
+        TODOS_LOS_ANIMES.filter(a =>
+          (a.title || '').toLowerCase().includes(q) ||
+          (a.title_english || '').toLowerCase().includes(q) ||
+          (a.title_japanese || '').toLowerCase().includes(q)
+        );
+      paginasMostradas = 1;
+      renderizarPagina(true);
+      statsEl.textContent = q
+        ? `${ANIMES_FILTRADOS.length.toLocaleString('es-ES')} coincidencias de ${TODOS_LOS_ANIMES.length.toLocaleString('es-ES')} series.`
+        : `${TODOS_LOS_ANIMES.length.toLocaleString('es-ES')} series en el catálogo.`;
+    }
+
+    function tarjetaHTML(anime) {
+      const titulo = anime.title_english || anime.title || 'Sin título';
+      const imgUrl = anime.image_url || 'https://via.placeholder.com/225x318?text=Sin+Imagen';
+      const tipo = traducirTipo(anime.media_type);
+      const eps = anime.episodes ? `${anime.episodes} eps` : traducirEstado(anime.status);
+      const scoreBadge = anime.score != null ? `<span class="score-badge">⭐ ${anime.score}</span>` : '';
+      return `
+        <div class="anime-card" data-id="${anime.mal_id || ''}">
+          ${scoreBadge}
+          <img src="${imgUrl}" alt="${titulo}" loading="lazy"
+               onerror="this.src='https://via.placeholder.com/225x318?text=Sin+Imagen'" />
+          <div class="card-info">
+            <div class="card-title">${titulo}</div>
+            <div class="card-meta"><span>${tipo}</span><span>${eps}</span></div>
+          </div>
+        </div>`;
+    }
+
+    function renderizarPagina(reset = false) {
+      if (reset) { animeGrid.innerHTML = ''; loadMoreContainer.innerHTML = ''; }
+      const inicio = (paginasMostradas - 1) * TAMANO_PAGINA;
+      const fin = inicio + TAMANO_PAGINA;
+      const pagina = ANIMES_FILTRADOS.slice(inicio, fin);
+      if (pagina.length === 0) return;
+      animeGrid.insertAdjacentHTML('beforeend', pagina.map(tarjetaHTML).join(''));
+      if (fin < ANIMES_FILTRADOS.length) {
+        const restantes = ANIMES_FILTRADOS.length - fin;
+        loadMoreContainer.innerHTML = `<button class="load-more-btn" id="loadMoreBtn">Cargar más (${restantes.toLocaleString('es-ES')} restantes)</button>`;
+        document.getElementById('loadMoreBtn').addEventListener('click', () => {
+          paginasMostradas++; renderizarPagina();
+        });
+      } else {
+        loadMoreContainer.innerHTML = '';
+      }
+    }
+
+    // ============================================================
+    //  TRADUCCIÓN CON MYMEMORY
+    //  Devuelve la cadena traducida o null si falla.
+    // ============================================================
+    async function traducirTexto(texto) {
+      try {
+        const params = new URLSearchParams({ q: texto, langpair: 'en|es' });
+        const resp = await fetch(`${MYMEMORY_URL}?${params}`);
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        if (data.responseStatus === 200 && data.responseData?.translatedText) {
+          const t = data.responseData.translatedText.replace(/\r\n/g, '\n').trim();
+          return t || null;
+        }
+      } catch (e) {
+        console.warn('Error traduciendo con MyMemory:', e);
+      }
+      return null;
+    }
+
+    // ============================================================
+    //  OBTENER SINOPSIS (Kitsu + MyMemory)
+    //  Devuelve:
+    //    null                                          -> no hay sinopsis
+    //    { text, translated: true,  original }         -> traducida al español
+    //    { text, translated: false, original }         -> solo inglés (falló traducción)
+    // ============================================================
+    async function obtenerSinopsis(titulo) {
+      if (cacheSinopsis.has(titulo)) return cacheSinopsis.get(titulo);
+
+      const urlKitsu = `${KITSU_BASE}?filter[text]=${encodeURIComponent(titulo)}&page[limit]=1`;
+      let sinopsisEn = null;
+
+      // Intento 1: Kitsu directo
+      try {
+        const resp = await fetch(urlKitsu, { headers: { Accept: 'application/vnd.api+json' } });
+        if (resp.ok) {
+          const data = await resp.json();
+          sinopsisEn = data?.data?.[0]?.attributes?.synopsis || null;
+        }
+      } catch (e) {
+        console.warn('Kitsu directo falló, probando proxy…');
+        // Intento 2: proxy
+        try {
+          const respProxy = await fetch(CORS_PROXY + encodeURIComponent(urlKitsu));
+          if (respProxy.ok) {
+            const data = await respProxy.json();
+            sinopsisEn = data?.data?.[0]?.attributes?.synopsis || null;
+          }
+        } catch (e2) {
+          console.warn('Tampoco se pudo obtener vía proxy:', e2);
+        }
+      }
+
+      if (!sinopsisEn) {
+        cacheSinopsis.set(titulo, null);
+        return null;
+      }
+
+      sinopsisEn = sinopsisEn.replace(/\r\n/g, '\n').trim();
+      if (!sinopsisEn) {
+        cacheSinopsis.set(titulo, null);
+        return null;
+      }
+
+      // Intentar traducir al español
+      const sinopsisEs = await traducirTexto(sinopsisEn);
+
+      const resultado = sinopsisEs
+        ? { text: sinopsisEs, translated: true, original: sinopsisEn }
+        : { text: sinopsisEn, translated: false, original: sinopsisEn };
+
+      cacheSinopsis.set(titulo, resultado);
+      return resultado;
+    }
+
+    // ============================================================
+    //  MODAL
+    // ============================================================
+    function badgeEstado(anime) {
+      return `<span class="badge ${anime.status === 'currently_airing' ? 'badge-airing' : 'badge-status'}">${traducirEstado(anime.status)}</span>`;
+    }
+
+    async function abrirModal(id) {
+      const anime = TODOS_LOS_ANIMES.find(a => String(a.mal_id) === String(id));
+      if (!anime) {
+        modalBody.innerHTML = '<div style="padding:2rem;text-align:center;width:100%;"><p class="error">No se encontró la ficha.</p></div>';
+        modalOverlay.classList.add('active');
+        return;
+      }
+
+      const titulo = anime.title_english || anime.title || 'Sin título';
+      const subtitulo = anime.title_english && anime.title !== anime.title_english ? anime.title : '';
+      const tituloJa = anime.title_japanese || '';
+      const imgUrl = anime.image_url || 'https://via.placeholder.com/300x450?text=Sin+Imagen';
+      const claveCache = anime.title_english || anime.title;
+
+      const fechaEmision = (() => {
+        const ini = formatearFecha(anime.start_date);
+        const fin = formatearFecha(anime.end_date);
+        if (ini && fin && ini !== fin) return `${ini} → ${fin}`;
+        return ini || '—';
+      })();
+
+      const campos = [
+        ['Episodios', anime.episodes ? formatearNumero(anime.episodes) : '—'],
+        ['Duración', formatearDuracion(anime.duration)],
+        ['Emitido', fechaEmision],
+        ['Ranking', anime.rank != null ? `#${formatearNumero(anime.rank)}` : '—'],
+        ['Miembros', formatearNumero(anime.members)],
+        ['Votantes', formatearNumero(anime.scored_by)]
+      ];
+
+      const estudiosTxt = anime.studios.length > 0 ? anime.studios.join(', ') : '—';
+
+      modalBody.innerHTML = `
+        <div class="modal-image">
+          <img src="${imgUrl}" alt="${titulo}" onerror="this.src='https://via.placeholder.com/300x450?text=Sin+Imagen'" />
+        </div>
+        <div class="modal-info">
+          <h2>${titulo}</h2>
+          ${subtitulo ? `<p class="modal-subtitle">${subtitulo}</p>` : ''}
+          ${tituloJa ? `<p class="modal-subtitle">${tituloJa}</p>` : ''}
+          <div class="modal-badges">
+            <span class="badge badge-type">${traducirTipo(anime.media_type)}</span>
+            ${anime.score != null ? `<span class="badge badge-score">⭐ ${anime.score}</span>` : ''}
+            ${badgeEstado(anime)}
+            ${anime.rating ? `<span class="badge badge-rating">${traducirRating(anime.rating)}</span>` : ''}
+          </div>
+          <dl class="modal-fields">
+            ${campos.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}
+            <div><dt>Estudios</dt><dd>${estudiosTxt}</dd></div>
+          </dl>
+          ${anime.genres.length > 0 ? `
+            <p class="modal-genres-label">Géneros</p>
+            <div class="modal-genres">${anime.genres.map(g => `<span>${traducirGenero(g)}</span>`).join('')}</div>
+          ` : ''}
+          <div class="synopsis-block">
+            <p class="synopsis-label">Sinopsis</p>
+            <div id="synopsisContent">
+              <p class="synopsis-loading"><span class="mini-spinner"></span> Cargando...</p>
+            </div>
+          </div>
+        </div>`;
+
+      modalOverlay.classList.add('active');
+
+      // Carga y renderiza la sinopsis
+      const sinopsis = await obtenerSinopsis(claveCache);
+      const contenedor = document.getElementById('synopsisContent');
+      if (!contenedor) return;
+
+      if (!sinopsis) {
+        contenedor.innerHTML = `<div class="synopsis-text" style="color:#94a3b8;font-style:italic;">Sinopsis no disponible.</div>`;
+        return;
+      }
+
+      if (sinopsis.translated) {
+        contenedor.innerHTML = `<div class="synopsis-text">${sinopsis.text}</div>`;
+        return;
+      }
+
+      // Traducción fallida: mostrar inglés + botón
+      contenedor.innerHTML = `
+        <div class="synopsis-text">${sinopsis.text}</div>
+        <button class="translate-btn" type="button">Traducir al Español</button>
+      `;
+
+      const btn = contenedor.querySelector('.translate-btn');
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = 'Traduciendo…';
+        const traducido = await traducirTexto(sinopsis.original);
+        if (traducido) {
+          cacheSinopsis.set(claveCache, {
+            text: traducido,
+            translated: true,
+            original: sinopsis.original
+          });
+          contenedor.innerHTML = `<div class="synopsis-text">${traducido}</div>`;
+        } else {
+          btn.disabled = false;
+          btn.textContent = 'Traducir al Español';
+        }
+      });
+    }
+
+    function cerrarModal() { modalOverlay.classList.remove('active'); }
+
+    // ============================================================
+    //  EVENTOS
+    // ============================================================
+    searchBtn.addEventListener('click', () => buscar(searchInput.value));
+    searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') buscar(searchInput.value); });
+    animeGrid.addEventListener('click', e => {
+      const card = e.target.closest('.anime-card');
+      if (card) abrirModal(card.dataset.id);
+    });
+    modalClose.addEventListener('click', cerrarModal);
+    modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) cerrarModal(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && modalOverlay.classList.contains('active')) cerrarModal();
+    });
+
+    document.addEventListener('DOMContentLoaded', cargarCSV);
+  </script>
+</body>
+</html>
