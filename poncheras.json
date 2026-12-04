@@ -412,5 +412,53 @@
         "lng": -82.42381,
         "title": "🩹 116 e/ Autopista y 85 - Marianao",
         "desc": ""
+    },
+    {
+        "lat": 23.03288,
+        "lng": -82.25248,
+        "title": "🩹 Carretera Central e/ 50 y 52A - Cotorro",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.03935,
+        "lng": -82.26185,
+        "title": "🩹 Carretera Central y 34 - Cotorro",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.03935,
+        "lng": -82.26185,
+        "title": "🩹 Carretera Central e/ 14 y 16 - Cotorro",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.05052,
+        "lng": -82.27774,
+        "title": "🩹 Carretera Central e/ 8 y 10 - Cotorro",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.05222,
+        "lng": -82.31662,
+        "title": "🩹 Primer Anillo e/ Amargura y Vivero - Arroyo Naranjo",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.08438,
+        "lng": -82.38076,
+        "title": "🩹 San Miguel e/ Vento y Linea - Diez de Octubre",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.0093,
+        "lng": -82.41798,
+        "title": "🩹 Carretera del Wajay y Autopista del Aeropuerto - Boyeros",
+        "desc": "Particular"
+    },
+    {
+        "lat": 23.00896,
+        "lng": -82.41825,
+        "title": "🩹 Carretera del Wajay y Autopista del Aeropuerto - Boyeros",
+        "desc": "Particular"
     }
 ]
