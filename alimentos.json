@@ -178,5 +178,35 @@
         "lng": -82.46031,
         "title": "🥤 Guarapera 85 y 286 - La Lisa",
         "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.04519,
+        "lng": -82.37232,
+        "title": "🥤 Primer Anillo e/ 6 y 7ma - Boyeros",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.04785,
+        "lng": -82.37921,
+        "title": "🥤 Calle 100 e/ 5 y Primer Anillo - Boyeros",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.05536,
+        "lng": -82.38528,
+        "title": "🥤 Calle 100 e/ Núñez y Quintana - Boyeros",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.00488,
+        "lng": -82.42347,
+        "title": "🥤 243 e/ 266 y 272 - Wajay Boyeros",
+        "desc": "Buena bebida para recargar energías y continuar el viaje"
+    },
+    {
+        "lat": 23.0394,
+        "lng": -82.26218,
+        "title": "🍕 Carretera Central y 32A - Cotorro",
+        "desc": "Pizzas"
     }
 ]
