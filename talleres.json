@@ -58,5 +58,11 @@
         "lng": -82.2686,
         "title": "🔧 Calle 20 y Carretera Central - Cotorro",
         "desc": "Particular"
+    },
+    {
+        "lat": 22.98362,
+        "lng": -82.23776,
+        "title": "🔧 Carretera de Managua e/ Camino Colorado y Circular Sur - Cotorro",
+        "desc": "Colaboración de G@briel"
     }
 ]
