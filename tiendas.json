@@ -69,6 +69,24 @@
         "lat": 23.117414,
         "lng": -82.420057,
         "title": "🛒 Taller Monta Seguro Bici Habana- 26 e/ 23 y 25 - Playa",
-        "desc": "26 e/ 23 y 25, Playa. También funciona como tienda Horario de lunes a sábado de 8:30 am a 6:00 pm"
+        "desc": "26 e/ 23 y 25, Playa. También funciona como taller. Horario de lunes a sábado de 8:30 am a 6:00 pm"
+    },
+    {
+        "lat": 23.04398,
+        "lng": -82.2686,
+        "title": "🛒 El Yago - Calle 20 y Carretera Central - Cotorro",
+        "desc": "Colaboración de G@briel"
+    },
+	 {
+        "lat": 23.04064,
+        "lng": -82.2606,
+        "title": "🛒 Avenida 34 e/ 97 y 99 - Cotorro",
+        "desc": "Colaboración de G@briel"
+    },
+	{
+        "lat": 23.03801,
+        "lng": -82.25977,
+        "title": "🛒 Carretera Central e/ 34 y 97B - Cotorro",
+        "desc": "Colaboración de G@briel"
     }
 ]
